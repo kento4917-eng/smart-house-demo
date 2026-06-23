@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+    <meta charset="UTF-8">
+    <title>IoT Dashboard</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <link href="https://fonts.googleapis.com/css2?family=Roboto&display=swap" rel="stylesheet">
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        body {
+            font-family: 'Roboto', sans-serif;
+            background-color: #f4f6f8;
+            padding: 20px;
+        }
+
+        .card {
+            margin-bottom: 20px;
+            border: none;
+            border-radius: 16px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+            transition: 0.3s;
+        }
+
+        .card-header {
+            font-size: 1.2rem;
+            font-weight: bold;
+            background: #1f3b5b;
+            color: white;
+            border-top-left-radius: 16px !important;
+            border-top-right-radius: 16px !important;
+        }
+
+        .card-body {
+            padding: 20px;
+        }
+
+        .card-body p {
+            font-size: 1rem;
+            margin-bottom: 10px;
+        }
+
+        .card-normal { border-left: 8px solid #198754; }
+        .card-warning { border-left: 8px solid #ffc107; }
+        .card-alarm { border-left: 8px solid #dc3545; }
+
+        .last-update {
+            font-size: 0.85rem;
+            color: #666;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+        <div class="mb-3">
+            <a href="/">🏠 Back to House</a>
+        </div>
+
+        <h1 class="mb-4 text-center">
+            {% if device_type == "washer" %}
+                🧺 Washer Dashboard
+            {% elif device_type == "dishwasher" %}
+                🍽 Dishwasher Dashboard
+            {% else %}
+                My 🏠 Dashboard
+            {% endif %}
+        </h1>
+
+        <div class="row">
+            {% if device_type == "washer" or not device_type %}
+            <div class="col-md-8 mx-auto">
+                <div class="card card-normal" id="washer-card">
+                    <div class="card-header">Washer</div>
+                    <div class="card-body">
+                        <p>Detergents remaining: <span id="washer-weight">--</span> kg</p>
+                        <p>Power: <span id="washer-power" class="badge bg-secondary text-white">--</span></p>
+                        <p>Operating: <span id="washer-operating" class="badge bg-secondary text-white">--</span></p>
+                        <p>Communication: <span id="washer-communication" class="badge bg-secondary text-white">--</span></p>
+                        <p>Inventory: <span id="washer-inventory" class="badge bg-secondary text-white">--</span></p>
+
+                        <div id="washer-alarm" class="alert alert-secondary mt-3">No alarm</div>
+                        <p class="last-update">Last Update: <span id="washer-last-update">--</span></p>
+
+                        <canvas id="washer-weight-chart" width="400" height="150"></canvas>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+
+            {% if device_type == "dishwasher" or not device_type %}
+            <div class="col-md-8 mx-auto">
+                <div class="card card-normal" id="dishwasher-card">
+                    <div class="card-header">Dishwasher</div>
+                    <div class="card-body">
+                        <p>Detergents remaining: <span id="dishwasher-weight">--</span> kg</p>
+                        <p>Power: <span id="dishwasher-power" class="badge bg-secondary text-white">--</span></p>
+                        <p>Operating: <span id="dishwasher-operating" class="badge bg-secondary text-white">--</span></p>
+                        <p>Communication: <span id="dishwasher-communication" class="badge bg-secondary text-white">--</span></p>
+                        <p>Inventory: <span id="dishwasher-inventory" class="badge bg-secondary text-white">--</span></p>
+
+                        <div id="dishwasher-alarm" class="alert alert-secondary mt-3">No alarm</div>
+                        <p class="last-update">Last Update: <span id="dishwasher-last-update">--</span></p>
+
+                        <canvas id="dishwasher-weight-chart" width="400" height="150"></canvas>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <script>
+        // =========================
+        // Chart.js 共通設定
+        // =========================
+        const chartOptions = {
+            responsive: true,
+            scales: {
+                y: { beginAtZero: true, max: 20 }
+            },
+            plugins: {
+                legend: { display: false }
+            }
+        };
+
+        // Washer Chart 初期化
+        {% if device_type == "washer" or not device_type %}
+        const washerData = { labels: [], datasets: [{ data: [], borderColor: "blue", tension: 0.3 }] };
+        const washerChart = new Chart(document.getElementById("washer-weight-chart"), {
+            type: "line", data: washerData, options: chartOptions
+        });
+        {% endif %}
+
+        // Dishwasher Chart 初期化
+        {% if device_type == "dishwasher" or not device_type %}
+        const dishwasherData = { labels: [], datasets: [{ data: [], borderColor: "orange", tension: 0.3 }] };
+        const dishwasherChart = new Chart(document.getElementById("dishwasher-weight-chart"), {
+            type: "line", data: dishwasherData, options: chartOptions
+        });
+        {% endif %}
+
+        // =========================
+        // UI 表示変更ヘルパー関数
+        // =========================
+        function setBadgeColor(element, value, type) {
+            if (!element) return;
+            element.className = "badge text-white";
+
+            if (type === "power") {
+                if (value === "ON") element.classList.add("bg-success");
+                else if (value === "OFF") element.classList.add("bg-danger");
+                else element.classList.add("bg-secondary");
+            }
+            else if (type === "status") {
+                if (value === "RUNNING") element.classList.add("bg-success");
+                else if (value === "PAUSED") element.classList.add("bg-warning");
+                else element.classList.add("bg-secondary");
+            }
+            else if (type === "communication") {
+                if (value === "ONLINE") element.classList.add("bg-success");
+                else element.classList.add("bg-danger");
+            }
+            else if (type === "inventory") {
+                if (value === "NORMAL") element.classList.add("bg-success");
+                else if (value === "LOW") element.classList.add("bg-warning");
+                else if (value === "EMPTY") element.classList.add("bg-danger");
+                else element.classList.add("bg-secondary");
+            }
+            element.textContent = value ?? "--";
+        }
+
+        function updateAlarm(cardElement, alarmElement, alarm) {
+            if (!cardElement || !alarmElement) return;
+            cardElement.classList.remove("card-normal", "card-warning", "card-alarm");
+            alarmElement.className = "alert mt-3";
+
+            if (!alarm || alarm.level === "NORMAL") {
+                cardElement.classList.add("card-normal");
+                alarmElement.classList.add("alert-secondary");
+                alarmElement.textContent = "No alarm";
+                return;
+            }
+
+            if (alarm.level === "ALARM") {
+                cardElement.classList.add("card-alarm");
+                alarmElement.classList.add("alert-danger");
+            } else if (alarm.level === "WARNING") {
+                cardElement.classList.add("card-warning");
+                alarmElement.classList.add("alert-warning");
+            }
+            alarmElement.textContent = alarm.message || "Normal";
+        }
+
+        function getInventoryColor(inventoryState) {
+            if (inventoryState === "NORMAL") return "#198754";
+            if (inventoryState === "LOW") return "#ffc107";
+            if (inventoryState === "EMPTY") return "#dc3545";
+            return "#6c757d";
+        }
+
+        // =========================
+        // Chart リアルタイム更新
+        // =========================
+        function updateChart(chart, value, inventoryState) {
+            if (!chart || value === null || isNaN(value)) return;
+
+            const now = new Date().toLocaleTimeString();
+            chart.data.labels.push(now);
+            chart.data.datasets[0].data.push(value);
+
+            const color = getInventoryColor(inventoryState);
+            chart.data.datasets[0].borderColor = color;
+            chart.data.datasets[0].backgroundColor = color;
+
+            if (chart.data.labels.length > 10) {
+                chart.data.labels.shift();
+                chart.data.datasets[0].data.shift();
+            }
+            chart.update();
+        }
+
+// =========================
+        // デバイス情報のUI反映（過去履歴対応版）
+        // =========================
+        function updateDevice(deviceName, deviceData, chart) {
+            const weight = deviceData?.weight?.value !== null ? Number(deviceData.weight.value) : NaN;
+            document.getElementById(`${deviceName}-weight`).textContent = isNaN(weight) ? "--" : weight;
+
+            setBadgeColor(document.getElementById(`${deviceName}-power`), deviceData?.status?.power_status, "power");
+            setBadgeColor(document.getElementById(`${deviceName}-operating`), deviceData?.status?.operating_status, "status");
+            setBadgeColor(document.getElementById(`${deviceName}-communication`), deviceData?.communication?.state, "communication");
+            setBadgeColor(document.getElementById(`${deviceName}-inventory`), deviceData?.inventory?.state, "inventory");
+
+            updateAlarm(
+                document.getElementById(`${deviceName}-card`),
+                document.getElementById(`${deviceName}-alarm`),
+                deviceData?.alarm
+            );
+
+            const rawTimestamp = deviceData?.communication?.timestamp;
+            document.getElementById(`${deviceName}-last-update`).textContent =
+                rawTimestamp ? new Date(rawTimestamp).toLocaleString() : "--";
+
+            // 💡 【修正】グラフの更新ロジック
+            if (chart) {
+                const history = deviceData?.weight?.history;
+
+                // APIからの初期ロード時（historyデータが含まれている場合）
+                if (history && history.length > 0) {
+                    // 一旦グラフのデータを空にする
+                    chart.data.labels = [];
+                    chart.data.datasets[0].data = [];
+
+                    // 過去10件分をグラフに一気にマッピング
+                    history.forEach(item => {
+                        chart.data.labels.push(item.time);
+                        chart.data.datasets[0].data.push(item.value);
+                    });
+
+                    // 線の色を設定
+                    const color = getInventoryColor(deviceData?.inventory?.state);
+                    chart.data.datasets[0].borderColor = color;
+                    chart.data.datasets[0].backgroundColor = color;
+
+                    chart.update();
+                }
+                // WebSocketからのリアルタイム単発通知の場合
+                else if (!isNaN(weight)) {
+                    updateChart(chart, weight, deviceData?.inventory?.state);
+                }
+            }
+        }
+        // =========================
+        // 初期データロード (画面を開いた時のみ)
+        // =========================
+        async function loadDashboard() {
+            try {
+                const response = await fetch("/api/dashboard/");
+                const data = await response.json();
+
+                {% if device_type == "washer" or not device_type %}
+                if (data.washer) updateDevice("washer", data.washer, washerChart);
+                {% endif %}
+
+                {% if device_type == "dishwasher" or not device_type %}
+                if (data.dishwasher) updateDevice("dishwasher", data.dishwasher, dishwasherChart);
+                {% endif %}
+            } catch (error) {
+                console.error("Dashboard load failed:", error);
+            }
+        }
+
+        // 初回ロード実行
+        loadDashboard();
+
+        // =========================
+        // WEBSOCKET (Fetch無しのダイレクト反映)
+        // =========================
+        const wsScheme = window.location.protocol === "https:" ? "wss" : "ws";
+        const socket = new WebSocket(`${wsScheme}://${window.location.host}/ws/iot/`);
+
+        socket.onopen = function () {
+            console.log("[WebSocket] Connected to Dashboard Stream");
+        };
+
+        socket.onmessage = function (event) {
+            try {
+                const data = JSON.parse(event.data);
+                console.log("[WebSocket] Received:", data);
+
+                // 家電ステータスの更新通知のみを処理
+                if (data.type === "device_status") {
+                    const targetDevice = data.device_id; // "washer" または "dishwasher"
+                    const payload = data.payload;        // views.pyのbuild_device_payloadの戻り値
+                    const currentDeviceType = "{{ device_type }}";
+
+                    // 現在表示しているページ対象のデバイス、または全表示モードならUIにダイレクト反映
+                    if (currentDeviceType === "" || currentDeviceType === targetDevice) {
+                        if (targetDevice === "washer" && typeof washerChart !== 'undefined') {
+                            updateDevice("washer", payload, washerChart);
+                        }
+                        else if (targetDevice === "dishwasher" && typeof dishwasherChart !== 'undefined') {
+                            updateDevice("dishwasher", payload, dishwasherChart);
+                        }
+                    }
+                }
+            } catch (e) {
+                console.error("Error processing WebSocket message:", e);
+                // フォールバックとして従来のAPI読み直しをかける
+                loadDashboard();
+            }
+        };
+
+        socket.onclose = function () {
+            console.warn("[WebSocket] Disconnected. Reconnecting in 3 seconds...");
+            setTimeout(() => {
+                window.location.reload();
+            }, 3000);
+        };
+
+        socket.onerror = function (error) {
+            console.error("[WebSocket] Error occurred:", error);
+        };
+    </script>
+</body>
+
+</html>

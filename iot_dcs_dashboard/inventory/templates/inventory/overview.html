@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+    <meta charset="UTF-8">
+    <title>My Sweet House - Overview</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <style>
+        /* =========================
+           GLOBAL (🌤️ 背景を爽やかな空のグラデーションに)
+        ========================= */
+        body {
+            background: linear-gradient(180deg, #b3e5fc 0%, #e1f5fe 60%, #ffffff 100%);
+            min-height: 100vh;
+            padding: 30px;
+            font-family: "Helvetica Neue", sans-serif;
+        }
+
+        h1 {
+            text-align: center;
+            margin-bottom: 30px;
+            color: #1e3a8a;
+            font-size: 3rem;
+            text-shadow: 1px 1px 4px rgba(255, 255, 255, 0.8);
+            font-weight: bold;
+        }
+
+        /* =========================
+           SVG CONTAINER
+        ========================= */
+        .house-container {
+            display: flex;
+            justify-content: center;
+            position: relative;
+        }
+
+        /* =========================
+           DEVICE STATES
+        ========================= */
+        .running { fill: #2e8b57; }
+        .stopped { fill: #8a8a8a; }
+        .offline { fill: #d9534f; }
+        .warning { fill: #f0ad4e; }
+
+        /* =========================
+           PIPE ANIMATION
+        ========================= */
+        .pipe {
+            stroke: #38bdf8;
+            stroke-width: 4;
+            fill: none;
+            opacity: 0.7;
+            stroke-dasharray: 6 6;
+            animation: flow 3s linear infinite;
+        }
+        @keyframes flow {
+            from { stroke-dashoffset: 0; }
+            to { stroke-dashoffset: -20; }
+        }
+
+        /* =========================
+           TEXT & LABELS
+        ========================= */
+        .floor-label {
+            font-size: 16px;
+            font-weight: bold;
+            fill: #1e3a8a;
+        }
+
+        .device-label {
+            font-size: 12px;
+            fill: #333;
+        }
+
+        /* =========================
+           TEMPERATURE BOX
+        ========================= */
+        .temp-text {
+            font-size: 12px;
+            font-weight: bold;
+            fill: #fff;
+        }
+
+        .temp-box-bg {
+            fill: #2e8b57;
+            rx: 6;
+            ry: 6;
+            transition: fill 0.5s ease;
+        }
+
+        .temp-alert-hot {
+            fill: #d9534f;
+        }
+
+        /* =========================
+           FLOORS COLOR (半透明のガラス調にして空を透かす)
+        ========================= */
+        .floor-2f { fill: rgba(252, 238, 232, 0.8); }
+        .floor-1f { fill: rgba(247, 242, 223, 0.8); }
+        .floor-b1 { fill: rgba(230, 223, 213, 0.8); }
+
+        /* 🧱 追加：断面イラスト線画用のスタイル */
+        .house-outline { fill: none; stroke: #475569; stroke-width: 2.5; }
+        .room-divider { fill: none; stroke: #94a3b8; stroke-width: 1.5; stroke-dasharray: 4 3; }
+        .roof-line { fill: #b91c1c; stroke: #7f1d1d; stroke-width: 2.5; }
+        .ground-line { fill: #a3e635; stroke: #4d7c0f; stroke-width: 2; }
+
+        .svg-center-text {
+            font-size: 12px;
+            font-weight: bold;
+            fill: #fff;
+            text-anchor: middle;
+            dominant-baseline: central;
+        }
+
+        /* --- 湿度ボックスのスタイリング --- */
+        .humidity-box-bg {
+            fill: #3a86c8;
+            rx: 6;
+            ry: 6;
+            transition: fill 0.5s ease;
+        }
+
+        /* --- 凡例（Legend）用のテキストスタイル --- */
+        .legend-title {
+            font-size: 11px;
+            font-weight: bold;
+            fill: #888;
+            letter-spacing: 1px;
+        }
+        .legend-text {
+            font-size: 11px;
+            fill: #444;
+            font-weight: 500;
+        }
+
+        /* =========================================================
+           ✨ 家電アイコンの色分け＆アニメーション
+        ========================================================= */
+
+        /* 1. 家電ボタン全体のホバーエフェクト */
+        .appliance-btn:hover rect {
+            stroke: #3a86c8;
+            fill: #f4f9fd;
+            filter: drop-shadow(0px 2px 4px rgba(0,0,0,0.08));
+            transition: all 0.2s ease;
+        }
+
+        /* 2. ステータスごとの線画の色変更 */
+        .appliance-btn:has(.status-dot.running) g rect,
+        .appliance-btn:has(.status-dot.running) g line,
+        .appliance-btn:has(.status-dot.running) g path,
+        .appliance-btn:has(.status-dot.running) g circle {
+            stroke: #2e8b57 !important;
+        }
+        .appliance-btn:has(.status-dot.warning) g rect,
+        .appliance-btn:has(.status-dot.warning) g line,
+        .appliance-btn:has(.status-dot.warning) g path,
+        .appliance-btn:has(.status-dot.warning) g circle {
+            stroke: #f0ad4e !important;
+        }
+        .appliance-btn:has(.status-dot.offline) g rect,
+        .appliance-btn:has(.status-dot.offline) g line,
+        .appliance-btn:has(.status-dot.offline) g path,
+        .appliance-btn:has(.status-dot.offline) g circle {
+            stroke: #d9534f !important;
+        }
+        .appliance-btn:has(.status-dot.stopped) g rect,
+        .appliance-btn:has(.status-dot.stopped) g line,
+        .appliance-btn:has(.status-dot.stopped) g path,
+        .appliance-btn:has(.status-dot.stopped) g circle {
+            stroke: #718096 !important;
+        }
+
+        /* 3. 【洗濯機】運転中（RUNNING）のアニメーション設定 */
+        .appliance-btn:has(.status-dot.running) .washer-window {
+            transform-box: fill-box;
+            transform-origin: center;
+            animation: spin-washer 2.5s linear infinite;
+        }
+
+        .appliance-btn:has(#washer.running) .washer-illustration {
+            transform-box: fill-box;
+            transform-origin: center;
+            animation: washer-shake 1.2s ease-in-out infinite;
+        }
+
+        @keyframes spin-washer {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        @keyframes washer-shake {
+            0%  { transform: translate(0px); }
+            25% { transform: translate(0px); }
+            75% { transform: translate(2px, 0.8px ); }
+            87.5% { transform: translate(-2px, 0px ); }
+            100% { transform: translate(0px); }
+        }
+
+        /* 4. ランプのパルスアニメーション */
+        @keyframes pulseSoft {
+            0% { r: 4.5px; opacity: 1; }
+            50% { r: 6.5px; opacity: 0.7; }
+            100% { r: 4.5px; opacity: 1; }
+        }
+        .status-dot.running {
+            animation: pulseSoft 1.8s infinite ease-in-out;
+        }
+
+        /* 5. 【食洗機】運転中（RUNNING）の泡放出アニメーション */
+        .dishwasher-bubble {
+            opacity: 0;
+            fill: #a5d8ff;
+            stroke: #3a86c8;
+            stroke-width: 0.5;
+            pointer-events: none;
+        }
+
+        .appliance-btn:has(#dishwasher.running) .bubble-1 { animation: dish-bubble-up 2.0s ease-in-out infinite; }
+        .appliance-btn:has(#dishwasher.running) .bubble-2 { animation: dish-bubble-up 1.6s ease-in-out infinite 0.5s; }
+        .appliance-btn:has(#dishwasher.running) .bubble-3 { animation: dish-bubble-up 2.4s ease-in-out infinite 1.0s; }
+
+        @keyframes dish-bubble-up {
+            0% { transform: translate(0, 4px) scale(0.5); opacity: 0; }
+            15% { opacity: 0.8; }
+            50% { transform: translate(-2px, -6px) scale(1); opacity: 0.9; }
+            85% { opacity: 0.4; }
+            100% { transform: translate(1px, -16px) scale(0.3); opacity: 0; }
+        }
+
+        /* 6. 洗剤在庫バッジ（EMPTY / LOW）のカラー定義 */
+        .badge-empty { fill: #d9534f !important; }
+        .badge-low   { fill: #f0ad4e !important; }
+
+        /* =========================================================
+           【決定版】一番外側の枠だけを確実に染めるスタイル
+        ========================================================= */
+        g.appliance-btn.inv-empty > rect,
+        g.appliance-btn.inv-empty:hover > rect {
+            stroke: #d9534f !important;
+            stroke-width: 2.5px !important;
+            fill: #fdf5f5 !important;
+            filter: drop-shadow(0px 2px 6px rgba(217, 83, 79, 0.2)) !important;
+            transition: all 0.3s ease !important;
+        }
+
+        g.appliance-btn.inv-low > rect,
+        g.appliance-btn.inv-low:hover > rect {
+            stroke: #f0ad4e !important;
+            stroke-width: 2.5px !important;
+            fill: #fefdfb !important;
+            filter: drop-shadow(0px 2px 6px rgba(240, 173, 78, 0.15)) !important;
+            transition: all 0.3s ease !important;
+        }
+
+        /* =========================================================
+           🏃 モーションセンサー（人型）の動的エフェクト定義
+        ========================================================= */
+        @keyframes motion-picon {
+            0%   { stroke-width: 1px;  stroke: rgba(220, 53, 69, 1); }
+            50%  { stroke-width: 8px;  stroke: rgba(220, 53, 69, 0.4); }
+            100% { stroke-width: 15px; stroke: rgba(220, 53, 69, 0); }
+        }
+
+        /* 1. 【OFF（グレー）の時】周りのサークル（枠線）を完全に非表示にする */
+        path[fill="#8a8a8a"] {
+            stroke: none !important;
+            stroke-width: 0 !important;
+        }
+
+        /* 2. 【ON（赤）の時】検知を強調し、ONの時だけ波形アニメーションを作動させる */
+        path[fill="#dc3545"] {
+            stroke: rgba(220, 53, 69, 1);
+            paint-order: stroke fill;
+            animation: motion-picon 1.5s infinite ease-out;
+        }
+
+        /* 赤色のフェードイン・フェードアウトを繰り返すアニメーション定義 */
+        @keyframes empty-blink {
+            0%   { opacity: 1; fill: #d9534f; }
+            50%  { opacity: 0.3; fill: #d9534f; }
+            100% { opacity: 1; fill: #d9534f; }
+        }
+
+        .badge-empty {
+            animation: empty-blink 1s infinite ease-in-out;
+        }
+
+    </style>
+</head>
+
+<body>
+
+    <h1>🏠 My Sweet House</h1>
+
+    <div class="house-container">
+        <svg width="700" height="580" viewBox="0 0 700 560" style="filter: drop-shadow(0px 6px 12px rgba(0,0,0,0.05));">
+
+            <rect x="0" y="380" width="700" height="180" fill="#e6dfd5" opacity="0.6" />
+            <rect x="0" y="380" width="700" height="180" fill="#9acd32" />
+            <line x1="0" y1="380" x2="700" y2="380" stroke="#7cb342" stroke-width="2" />
+
+            <rect x="150" y="115" width="330" height="265" rx="20" fill="#ffffff" stroke="#475569" stroke-width="2.5" />
+            <rect x="480" y="240" width="150" height="140" fill="#ffffff" stroke="#475569" stroke-width="2" />
+
+            <rect x="150" y="135" width="310" height="105" class="floor-2f" stroke="#475569" stroke-width="1.5" />
+            <rect x="150" y="240" width="310" height="140" class="floor-1f" stroke="#475569" stroke-width="1.5" />
+            <rect x="150" y="380" width="310" height="135" class="floor-b1" stroke="#475569" stroke-width="1.5" />
+
+            <polygon points="295,15 100,120 490,120" fill="#b91c1c" stroke="#7f1d1d" stroke-width="2.5" />
+            <polygon points="295,35 155,112 435,112" fill="#0f172a" stroke="#3b82f6" stroke-width="1.5" opacity="0.95" />
+            <line x1="295" y1="35" x2="225" y2="112" stroke="#ffffff" stroke-width="0.8" opacity="0.35" />
+            <line x1="295" y1="35" x2="295" y2="112" stroke="#ffffff" stroke-width="0.8" opacity="0.4" />
+            <line x1="295" y1="35" x2="365" y2="112" stroke="#ffffff" stroke-width="0.8" opacity="0.35" />
+            <line x1="260.5" y1="54" x2="329.5" y2="54" stroke="#ffffff" stroke-width="0.8" opacity="0.35" />
+            <line x1="226.0" y1="73" x2="364.0" y2="73" stroke="#ffffff" stroke-width="0.8" opacity="0.35" />
+            <line x1="191.4" y1="92" x2="398.6" y2="92" stroke="#ffffff" stroke-width="0.8" opacity="0.35" />
+            <polygon points="265,50 295,35 345,112 295,112" fill="#ffffff" opacity="0.12" />
+
+            <g transform="translate(0, 0)">
+                <polyline points="225,380 225,360 250,360 250,340 275,340 275,320 300,320 300,300 325,300 325,280 350,280 350,260 375,260 375,240 400,240 455,240" fill="none" stroke="#475569" stroke-width="2" stroke-linejoin="round" />
+                <line x1="225" y1="345" x2="375" y2="205" stroke="#94a3b8" stroke-width="1.5" />
+                <line x1="225" y1="380" x2="225" y2="345" stroke="#94a3b8" stroke-width="1" />
+                <line x1="375" y1="240" x2="375" y2="205" stroke="#94a3b8" stroke-width="1" />
+            </g>
+
+            <g transform="translate(0, 140)">
+                <polyline points="225,375 225,360 250,360 250,340 275,340 275,320 300,320 300,300 325,300 325,280 350,280 350,260 375,260 375,240 400,240 455,240" fill="none" stroke="#475569" stroke-width="2" stroke-linejoin="round" />
+                <line x1="225" y1="345" x2="375" y2="205" stroke="#94a3b8" stroke-width="1.5" />
+                <line x1="225" y1="375" x2="225" y2="345" stroke="#94a3b8" stroke-width="1" />
+                <line x1="375" y1="240" x2="375" y2="205" stroke="#94a3b8" stroke-width="1" />
+            </g>
+
+
+
+            <g transform="translate(110, 20)">
+                <rect x="0" y="0" width="115" height="28" rx="8" fill="#ffffff" fill-opacity="0.95" stroke="#f59e0b" stroke-width="1.5" />
+                <g transform="translate(10, 8)">
+                    <polygon points="6,0 0,12 12,12" fill="#0f172a" stroke="#3b82f6" stroke-width="1" />
+                    <line x1="6" y1="0" x2="6" y2="12" stroke="#ffffff" stroke-width="0.6" opacity="0.7" />
+                    <line x1="3" y1="6" x2="9" y2="6" stroke="#ffffff" stroke-width="0.6" opacity="0.7" />
+                </g>
+                <text x="28" y="20" font-size="14" font-weight="bold" fill="#334155">
+                    <tspan id="solar-power">{% if solar_power_value and solar_power_value != "--" %}{{ solar_power_value|floatformat:1 }}{% else %}--{% endif %}</tspan> <tspan font-size="10" font-weight="bold">kW</tspan>
+                </text>
+            </g>
+
+            <g transform="translate(410, 25)">
+                <rect x="50" y="0" width="230" height="80" rx="8" fill="#ffffff" fill-opacity="0.95" stroke="#e2e8f0" stroke-width="1" />
+                <text x="62" y="15" font-size="9" font-weight="bold" fill="#a0aec0" letter-spacing="0.5">DASHBOARD LEGEND</text>
+                <text x="62" y="34" font-size="11" font-weight="500" fill="#444">🌡 Temperature</text>
+                <text x="148" y="34" font-size="11" font-weight="500" fill="#444">💧 Humidity</text>
+                <g transform="translate(220, 34) scale(0.6) translate(-154, -221)">
+                    <path d="M 160,207 A 3.5,3.5 0 1 1 159.9,207 M 154,221 L 154,218.5 A 3,3 0 0 1 157,215.5 L 163,215.5 A 3,3 0 0 1 166,218.5 L 166,221 Z" fill="#444" stroke="none" />
+                </g>
+                <text x="231" y="34" font-size="11" font-weight="500" fill="#444">Motion</text>
+                <g transform="translate(64, 43)">
+                    <rect x="0" y="0" width="8" height="9" rx="1" fill="none" stroke="#444" stroke-width="1"/>
+                    <line x1="0" y1="2.5" x2="8" y2="2.5" stroke="#444" stroke-width="0.7"/>
+                    <circle cx="4" cy="5.5" r="2" fill="none" stroke="#444" stroke-width="1"/>
+                </g>
+                <text x="77" y="51" font-size="11" font-weight="500" fill="#444">Washer</text>
+                <g transform="translate(130, 44)">
+                    <rect x="1" y="0" width="7" height="5" fill="none" stroke="#94a3b8" stroke-width="0.7"/>
+                    <path d="M 2 4 Q 3.5 1 5 4" fill="none" stroke="#444" stroke-width="1"/>
+                    <polygon points="0,5 9,5 8,8 1,8" fill="#f8fafc" stroke="#444" stroke-width="1" />
+                </g>
+                <text x="144" y="51" font-size="11" font-weight="500" fill="#444">Dishwasher</text>
+                <g transform="translate(220, 42)">
+                    <rect x="0" y="0" width="7" height="10" rx="1.5" fill="none" stroke="#0284c7" stroke-width="1"/>
+                    <line x1="1.5" y1="2" x2="5.5" y2="2" stroke="#0ea5e9" stroke-width="0.8" />
+                </g>
+                <text x="232" y="51" font-size="11" font-weight="500" fill="#444">Battery</text>
+                <g transform="translate(62, 61)">
+                    <polygon points="4,0 0,8 8,8" fill="#0f172a" stroke="#3b82f6" stroke-width="0.8" />
+                    <line x1="4" y1="0" x2="4" y2="8" stroke="#ffffff" stroke-width="0.5" opacity="0.6" />
+                    <line x1="2" y1="4" x2="6" y2="4" stroke="#ffffff" stroke-width="0.5" opacity="0.6" />
+                </g>
+                <text x="75" y="69" font-size="10.5" font-weight="500" fill="#444">Solar Power</text>
+                <g transform="translate(148, 61)">
+                    <rect x="0" y="0" width="10" height="8" rx="1.5" fill="none" stroke="#10b981" stroke-width="0.8"/>
+                    <path d="M 6,1.5 L 4,4.5 L 5.5,4.5 L 4.5,7" fill="none" stroke="#10b981" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round"/>
+                </g>
+                <text x="162" y="69" font-size="10.5" font-weight="500" fill="#444">Smart Meter</text>
+            </g>
+
+            <text x="165" y="160" class="floor-label">2F</text>
+            <rect id="temp-box-secondfloor" x="275" y="142" width="80" height="25" class="temp-box-bg" />
+            <text x="285" y="159" class="temp-text">
+                🌡 <tspan id="temp-secondfloor">{{ secondfloor_temp|default:"--" }}</tspan> °C
+            </text>
+            <rect id="humidity-box-secondfloor" x="365" y="142" width="80" height="25" class="humidity-box-bg" />
+            <text x="375" y="159" class="temp-text">
+                💧 <tspan id="humidity-secondfloor">{{ secondfloor_humidity|default:"--" }}</tspan> %
+            </text>
+            <g transform="translate(30, 10)">
+                <path id="2f-motion" d="M 160,207 A 3.5,3.5 0 1 1 159.9,207 M 154,221 L 154,218.5 A 3,3 0 0 1 157,215.5 L 163,215.5 A 3,3 0 0 1 166,218.5 L 166,221 Z"
+                      fill="{% if secondfloor_motion == 1 %}#dc3545{% else %}#8a8a8a{% endif %}" stroke="#ffffff" stroke-width="1" style="transition: fill 0.3s;" />
+            </g>
+
+            <text x="165" y="265" class="floor-label">1F</text>
+            <g transform="translate(125, 312)">
+                <rect x="0" y="0" width="26" height="68" fill="#e2e8f0" stroke="#475569" stroke-width="1.5" />
+                <rect x="2" y="2" width="22" height="66" fill="#78350f" />
+                <rect x="6" y="8" width="3" height="42" fill="#bae6fd" opacity="0.8" style="filter: drop-shadow(0px 0px 2px rgba(186,230,253,0.5));" />
+                <line x1="21" y1="32" x2="21" y2="46" stroke="#fbbf24" stroke-width="1.8" stroke-linecap="round" />
+            </g>
+            <rect id="temp-box-kitchen" x="275" y="247" width="80" height="25" class="temp-box-bg" />
+            <text x="285" y="264" class="temp-text">
+                🌡 <tspan id="temp-kitchen">{{ kitchen_temp|default:"--" }}</tspan> °C
+            </text>
+            <rect id="humidity-box-kitchen" x="365" y="247" width="80" height="25" class="humidity-box-bg" />
+            <text x="375" y="264" class="temp-text">
+                💧 <tspan id="humidity-kitchen">{{ kitchen_humidity|default:"--" }}</tspan> %
+            </text>
+            <g transform="translate(30, 25)">
+                <path id="1f-motion" d="M 160,332 A 3.5,3.5 0 1 1 159.9,332 M 154,346 L 154,343.5 A 3,3 0 0 1 157,340.5 L 163,340.5 A 3,3 0 0 1 166,343.5 L 166,346 Z"
+                      fill="{% if kitchen_motion == 1 %}#dc3545{% else %}#8a8a8a{% endif %}" stroke="#ffffff" stroke-width="1" style="transition: fill 0.3s;" />
+            </g>
+
+            <text x="495" y="258" font-size="13" font-weight="bold" fill="#1e3a8a">GARAGE</text>
+            <g transform="translate(490, 266)">
+                <rect x="0" y="0" width="130" height="32" rx="6" fill="#ffffff" fill-opacity="0.95" stroke="#10b981" stroke-width="1.5" />
+                <g transform="translate(10, 10)">
+                    <rect x="0" y="0" width="14" height="11" rx="2" fill="none" stroke="#10b981" stroke-width="1.2"/>
+                    <path d="M 8.5,2 L 5.5,6 L 7.5,6 L 6,9.5" fill="none" stroke="#10b981" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+                </g>
+                <text x="32" y="21" font-size="13" font-weight="bold" fill="#334155">
+                   <tspan id="smart-meter">{% if smart_meter_value and smart_meter_value != "--" %}{{ smart_meter_value|floatformat:1 }}{% else %}--{% endif %}</tspan> <tspan font-size="9" font-weight="normal">kWh</tspan>
+                </text>
+            </g>
+           <g transform="translate(578, 305)">
+                <rect x="0" y="0" width="42" height="62" rx="5" fill="#ffffff" stroke="#0284c7" stroke-width="1.5" style="filter: drop-shadow(0px 2px 4px rgba(0,0,0,0.05));" />
+                <line x1="6" y1="8" x2="36" y2="8" stroke="#0ea5e9" stroke-width="2.5" stroke-linecap="round" />
+                <text x="21" y="28" font-size="11" font-weight="bold" fill="#334155" text-anchor="middle">
+                    <tspan id="battery-level">{% if battery_level_value and battery_level_value != "--" %}{{ battery_level_value }}{% else %}--{% endif %}</tspan><tspan font-size="8" font-weight="normal">%</tspan>
+                </text>
+                <text x="21" y="48" font-size="10" font-weight="bold" fill="#0284c7" text-anchor="middle">
+                    <tspan id="battery-power">{% if battery_power_value and battery_power_value != "--" %}{{ battery_power_value|floatformat:1 }}{% else %}--{% endif %}</tspan><tspan font-size="7" font-weight="normal">kW</tspan>
+                </text>
+            </g>
+            <g transform="translate(485, 348)">
+                <path d="M10 16 L20 4 L55 4 L65 18 Z" fill="#94a3b8" stroke="#475569" />
+                <rect x="5" y="16" width="70" height="12" rx="2" fill="#3b82f6" />
+                <circle cx="20" cy="28" r="5" fill="#334155" /><circle cx="55" cy="28" r="5" fill="#334155" />
+            </g>
+
+            <text x="165" y="405" class="floor-label">B1</text>
+            <rect id="temp-box-laundry" x="275" y="387" width="80" height="25" class="temp-box-bg" />
+            <text x="285" y="404" class="temp-text">
+                🌡 <tspan id="temp-laundry">{{ laundry_temp|default:"--" }}</tspan> °C
+            </text>
+            <rect id="humidity-box-laundry" x="365" y="387" width="80" height="25" class="humidity-box-bg"/>
+            <text x="375" y="404" class="temp-text">
+                💧 <tspan id="humidity-laundry">{{ laundry_humidity|default:"--" }}</tspan> %
+            </text>
+            <g transform="translate(30, 20)">
+                <path id="b1-motion" d="M 160,472 A 3.5,3.5 0 1 1 159.9,472 M 154,486 L 154,483.5 A 3,3 0 0 1 157,480.5 L 163,480.5 A 3,3 0 0 1 166,483.5 L 166,486 Z"
+                      fill="{% if laundry_motion == 1 %}#dc3545{% else %}#8a8a8a{% endif %}" stroke="#ffffff" stroke-width="1" style="transition: fill 0.3s;" />
+            </g>
+
+            <g class="appliance-btn" onclick="location.href='/dashboard/dishwasher/'" style="cursor: pointer;">
+                <rect x="400" y="320" width="45" height="38" rx="8" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />
+                <g transform="translate(409, 326)">
+                    <rect x="3" y="0" width="22" height="18" fill="none" stroke="#94a3b8" stroke-width="1.2"/>
+                    <line x1="3" y1="14" x2="25" y2="14" stroke="#94a3b8" stroke-width="1" stroke-dasharray="2 1" />
+                    <path d="M 6 12 Q 9 4 12 12 M 10 12 Q 13 4 16 12 M 14 12 Q 17 4 20 12" fill="none" stroke="#333" stroke-width="1.8" stroke-linecap="round"/>
+                    <polygon points="0,18 28,18 24,26 4,26" fill="#f8fafc" stroke="#333" stroke-width="1.8" />
+                    <line x1="6" y1="23" x2="22" y2="23" stroke="#333" stroke-width="1.2" />
+                    <g>
+                        <circle cx="8"  cy="10" r="2.5" class="dishwasher-bubble bubble-1" />
+                        <circle cx="14" cy="11" r="2.0" class="dishwasher-bubble bubble-2" />
+                        <circle cx="19" cy="9"  r="1.8" class="dishwasher-bubble bubble-3" />
+                    </g>
+                </g>
+                <g id="dishwasher-stock-badge" transform="translate(403, 343)" display="none">
+                    <rect id="dishwasher-stock-bg" x="0" y="14" width="39" height="11" rx="3" class="badge-empty" />
+                    <text id="dishwasher-stock-text" x="19.5" y="20.5" font-size="8" font-weight="bold" fill="#ffffff" text-anchor="middle" dominant-baseline="central">EMPTY</text>
+                </g>
+                <circle id="dishwasher" cx="445" cy="320" r="4.5" class="status-dot offline" stroke="#ffffff" stroke-width="1.2" />
+            </g>
+
+            <g id="washer-group" class="appliance-btn" onclick="location.href='/dashboard/washer/'" style="cursor: pointer;">
+                <rect x="400" y="465" width="45" height="38" rx="8" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />
+                <g class="washer-illustration">
+                    <g transform="translate(409, 470)">
+                        <rect x="0" y="0" width="24" height="28" rx="3" fill="none" stroke="#333" stroke-width="1.8"/>
+                        <line x1="0" y1="6" x2="24" y2="6" stroke="#333" stroke-width="1.2"/>
+                        <rect x="14" y="2" width="6" height="2" rx="0.5" fill="none" stroke="#333" stroke-width="1" />
+                        <g class="washer-window">
+                            <circle cx="12" cy="17" r="7" fill="none" stroke="#333" stroke-width="1.8"/>
+                            <circle cx="12" cy="17" r="5" fill="none" stroke="#94a3b8" stroke-width="1"/>
+                            <line x1="10" y1="15" x2="14" y2="19" stroke="#94a3b8" stroke-width="1" stroke-linecap="round" />
+                        </g>
+                    </g>
+                </g>
+                <g id="washer-stock-badge" transform="translate(403, 488)" display="none">
+                    <rect id="washer-stock-bg" x="0" y="14" width="39" height="11" rx="3" class="badge-empty" />
+                    <text id="washer-stock-text" x="19.5" y="20.5" font-size="8" font-weight="bold" fill="#ffffff" text-anchor="middle" dominant-baseline="central">EMPTY</text>
+                </g>
+                <circle id="washer" cx="445" cy="465" r="4.5" class="status-dot offline" stroke="#ffffff" stroke-width="1.2" />
+            </g>
+
+        </svg>
+
+    </div>
+
+    <script>
+        function setDeviceState(id, data) {
+            const el = document.getElementById(id);
+            if (!el || !data) return;
+            el.classList.remove("running", "stopped", "offline", "warning");
+            const comm = data.communication?.state;
+            const alarm = data.alarm?.level;
+            const operating = data.status?.operating_status;
+            const invState = data.inventory?.state;
+
+            if (operating === "RUNNING") { el.classList.add("running"); }
+            else if (comm === "OFFLINE") { el.classList.add("offline"); }
+            else if (alarm === "ALARM" || alarm === "WARNING") { el.classList.add("warning"); }
+            else { el.classList.add("stopped"); }
+
+            const stockBadge = document.getElementById(`${id}-stock-badge`);
+            const stockBg = document.getElementById(`${id}-stock-bg`);
+            const stockText = document.getElementById(`${id}-stock-text`);
+
+            if (stockBadge && stockBg && stockText) {
+                if (invState === "EMPTY" || invState === "LOW") {
+                    stockBadge.setAttribute("display", "inline");
+                    stockText.textContent = invState;
+                    if (invState === "EMPTY") {
+                        stockBg.classList.remove("badge-low");
+                        stockBg.classList.add("badge-empty");
+                    } else {
+                        stockBg.classList.remove("badge-empty");
+                        stockBg.classList.add("badge-low");
+                    }
+                } else {
+                    stockBadge.setAttribute("display", "none");
+                }
+            }
+        }
+
+        function setTemperature(roomId, value) {
+            const textEl = document.getElementById(`temp-${roomId}`);
+            const boxEl = document.getElementById(`temp-box-${roomId}`);
+            if (textEl) { textEl.textContent = value.toFixed(1); }
+            if (boxEl) {
+                if (value >= 30.0) { boxEl.classList.add("temp-alert-hot"); }
+                else { boxEl.classList.remove("temp-alert-hot"); }
+            }
+        }
+
+        function setHumidity(roomId, value) {
+            const textEl = document.getElementById(`humidity-${roomId}`);
+            if (textEl) { textEl.textContent = Math.round(value); }
+        }
+
+        async function loadInitialOverview() {
+            try {
+                const res = await fetch("/api/dashboard/");
+                const data = await res.json();
+                if (data.washer) setDeviceState("washer", data.washer);
+                if (data.dishwasher) setDeviceState("dishwasher", data.dishwasher);
+            } catch (e) { console.error("Initial load failed:", e); }
+        }
+        loadInitialOverview();
+
+        const wsScheme = window.location.protocol === "https:" ? "wss" : "ws";
+        const iotSocket = new WebSocket(`${wsScheme}://${window.location.host}/ws/iot/`);
+        iotSocket.onmessage = function (e) {
+            try {
+                let data = JSON.parse(e.data);
+                if (data.type === "status_message" && data.data) { data = data.data; }
+                if (data.type === "device_status") { setDeviceState(data.device_id, data.payload); }
+                else if (data.type === "room_metric" && data.metric_type === "temperature") { setTemperature(data.room_id, data.value); }
+                else if (data.type === "room_metric" && data.metric_type === "motion") {
+                    const dotEl = document.getElementById(data.device_id);
+                    if (dotEl) {
+                        if (Number(data.value) === 1) { dotEl.setAttribute("fill", "#dc3545"); }
+                        else { dotEl.setAttribute("fill", "#8a8a8a"); }
+                    }
+                }
+                else if (data.type === "room_metric" && data.metric_type === "humidity") { setHumidity(data.room_id, data.value); }
+                else if (data.type === "energy_metric") {
+                    const el = document.getElementById(data.metric_type);
+                    if (el) {
+                        if (data.metric_type === "battery-level") {
+                            el.textContent = typeof data.value === 'number' ? Math.round(data.value) : data.value;
+                        } else {
+                            el.textContent = typeof data.value === 'number' ? data.value.toFixed(1) : data.value;
+                        }
+                    }
+                }
+            } catch (err) { console.error("WS error:", err); }
+        };
+        iotSocket.onclose = function () { setTimeout(() => { window.location.reload(); }, 3000); };
+    </script>
+</body>
+
+</html>

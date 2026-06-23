@@ -1,0 +1,225 @@
+[
+    {
+        "id": "b5a24cb5231570c0",
+        "type": "tab",
+        "label": "フロー 1",
+        "disabled": false,
+        "info": "",
+        "env": []
+    },
+    {
+        "id": "72054f8f92941dc8",
+        "type": "function",
+        "z": "b5a24cb5231570c0",
+        "name": "function 1",
+        "func": "let payload = msg.payload;\n\n// -------------------------\n// 1. JSONパース\n// -------------------------\nif (typeof payload === \"string\") {\n    try { payload = JSON.parse(payload); } \n    catch (e) { node.warn(\"JSON parse failed: \" + payload); return null; }\n}\n\n// -------------------------\n// 2. イベントチェック\n// -------------------------\nif (!payload.event || (payload.event !== \"epcupdated\" )) { return null; }\n\n// -------------------------\n// 3. データ取り出し\n// -------------------------\nconst data = payload.data || {};\nconst eoj = data.eoj || \"\";\nconst properties = data.properties ||{};\nlet output = null;\n\n// -------------------------\n// 4. デバイス種別判定\n// -------------------------\nif (eoj ===\"00D001\") { output = { device_type:\"washer\", device_id:\"1\", raw_eoj:eoj }; } \nelse if (eoj === \"00D002\") { output = { device_type: \"dishwasher\", device_id: \"2\", raw_eoj: eoj }; } \nelse if (eoj === \"03D301\") { output = { device_type: \"washer\", raw_eoj: eoj }; } \nelse if (eoj === \"013501\") { output = { device_type: \"dishwasher\", raw_eoj: eoj }; }\n// センサー類\nelse if (eoj === \"001101\") { output = { device_type: \"room\", room_id:\"kitchen\", sensor_type:\"temperature\", metric_type:\"temperature\", raw_eoj: eoj }; } \nelse if (eoj === \"001102\") { output = { device_type: \"room\", room_id: \"laundry\", sensor_type: \"temperature\", metric_type: \"temperature\", raw_eoj: eoj }; } \nelse if (eoj === \"001103\") { output = { device_type: \"room\", room_id: \"secondfloor\", sensor_type: \"temperature\", metric_type: \"temperature\", raw_eoj: eoj }; }\nelse if (eoj === \"000701\") { output = { device_type: \"room\", room_id: \"laundry\", raw_eoj: eoj }; } \nelse if (eoj === \"000702\") { output = { device_type: \"room\", room_id: \"kitchen\", raw_eoj: eoj }; } \nelse if (eoj === \"000703\") { output = { device_type: \"room\", room_id: \"secondfloor\", raw_eoj: eoj }; }\nelse if (eoj === \"001201\") { output = { device_type: \"room\", room_id: \"laundry\", sensor_type: \"humidity\", metric_type: \"humidity\", raw_eoj: eoj }; } \nelse if (eoj === \"001202\") { output = { device_type: \"room\", room_id: \"kitchen\", sensor_type: \"humidity\", metric_type: \"humidity\", raw_eoj: eoj }; } \nelse if (eoj === \"001203\") { output = { device_type: \"room\", room_id: \"secondfloor\", sensor_type: \"humidity\", metric_type: \"humidity\", raw_eoj: eoj }; }\n// 太陽光・スマートメーター\nelse if (eoj === \"027901\") { output = { device_type: \"solar\", device_id: \"solar-power\", sensor_type: \"solar\", metric_type: \"instantaneous_generation\", raw_eoj: eoj }; } \nelse if (eoj === \"028801\") { output = { device_type: \"smart_meter\", device_id: \"smart-meter\", sensor_type: \"smart_meter\", metric_type: \"cumulative_energy\", raw_eoj: eoj }; } \n// 住宅用蓄電池\nelse if (eoj === \"027D01\") { output = { device_type: \"battery\", device_id: \"storage-battery\", sensor_type: \"battery\", raw_eoj: eoj }; } \nelse { node.warn(\"UNKNOWN EOJ: \" + eoj); return null; }\n\n// -------------------------\n// 5. 状態プロパティ (EPC 80)\n// -------------------------\nif (properties[\"80\"]) {\n    let powerStatus = \"OFF\"; let operatingStatus = \"PAUSED\"; let val = 0.0;\n    if (properties[\"80\"] === \"ON\" || properties[\"80\"] === \"30\") { powerStatus = \"ON\"; operatingStatus = \"RUNNING\"; val = 1.0; } \n    else if (properties[\"80\"] === \"OFF\" || properties[\"80\"] === \"31\") { powerStatus = \"OFF\"; operatingStatus = \"PAUSED\"; val = 0.0; }\n    output.power_status = powerStatus; output.operating_status = operatingStatus;\n    \n    // 🛠️【バグ修正】影響範囲を家電と蓄電池のみに限定し、ルームセンサーとの干渉を防ぎます\n    if ([\"washer\", \"dishwasher\", \"battery\"].includes(output.device_type)) {\n        output.metric_type = \"operating_status\";\n        output.value = val;\n    }\n}\n\n// -------------------------\n// 6~11 各種センサー・メーター類の解析\n// -------------------------\nif (properties[\"E0\"] && [\"00D001\" , \"00D002\"].includes(eoj)) { output.metric_type = \"weight\"; output.value = parseInt(properties[\"E0\"], 16); }\nif (properties[\"E0\"] && [\"001101\" , \"001102\",\"001103\"].includes(eoj)) { let raw = parseInt(properties[\"E0\"], 16); if (raw >= 0x8000) { raw = raw - 0x10000; } output.metric_type = \"temperature\"; output.value = raw * 0.1; output.unit = \"C\"; }\nif (properties[\"B1\"] && [\"000701\", \"000702\", \"000703\"].includes(eoj)) { output.metric_type = \"motion\"; if (properties[\"B1\"] === \"41\") { output.value = 1; } else if (properties[\"B1\"] === \"42\") { output.value = 0; } else { output.value = (properties[\"B1\"] === \"ON\") ? 1 : 0; } output.unit = \"\"; }\nif (properties[\"E0\"] && [\"001201\", \"001202\", \"001203\"].includes(eoj)) { output.value = parseInt(properties[\"E0\"], 16); output.metric_type = \"humidity\"; output.unit = \"%\"; }\nif (properties[\"E0\"] && eoj === \"027901\") { output.value = parseInt(properties[\"E0\"], 16); output.metric_type = \"instantaneous_generation\"; output.unit = \"W\"; }\nif (properties[\"E0\"] && eoj === \"028801\") { output.value = parseInt(properties[\"E0\"], 16); output.metric_type = \"cumulative_energy\"; output.unit = \"kWh\"; }\n\n// 蓄電残量3 (EPC E4)\nif (properties[\"E4\"] && eoj === \"027D01\") { output.value = parseInt(properties[\"E4\"], 16); output.metric_type = \"battery_level\"; output.unit = \"%\"; }\n\n// 瞬時充放電電力 (EPC D3)\nif (properties[\"D3\"] && eoj === \"027D01\") { let raw = parseInt(properties[\"D3\"], 16); if (raw >= 0x80000000) { raw = raw - 0x100000000; } output.value = raw; output.metric_type = \"instantaneous_power\"; output.unit = \"W\"; }\n\n// -------------------------\n// 12. HTTP送信用整形\n// -------------------------\nmsg.payload = output;\nmsg.headers = { \"Content-Type\": \"application/json\" };\n\n// -------------------------\n// 13. 出力ルーティング\n// -------------------------\nif (output.metric_type === \"weight\"){ return [msg, null, null]; }\nif ([\"temperature\", \"motion\", \"humidity\", \"instantaneous_generation\", \"cumulative_energy\", \"battery_level\", \"instantaneous_power\"].includes(output.metric_type)){ return [null, null, msg]; }\nif (output.metric_type === \"operating_status\"){ return [null, msg, null]; }\nif (output.power_status || output.operating_status){ return [null, msg, null]; }\n\nreturn null;",
+        "outputs": 3,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 460,
+        "y": 620,
+        "wires": [
+            [
+                "113d9d4184c80c73",
+                "666609a8703f3260"
+            ],
+            [
+                "a1b380986cd10dac"
+            ],
+            [
+                "4ca6182e4249d75a"
+            ]
+        ]
+    },
+    {
+        "id": "162fa13624f1178c",
+        "type": "debug",
+        "z": "b5a24cb5231570c0",
+        "name": "debug 1",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "false",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 480,
+        "y": 780,
+        "wires": []
+    },
+    {
+        "id": "a1b380986cd10dac",
+        "type": "http request",
+        "z": "b5a24cb5231570c0",
+        "name": "",
+        "method": "POST",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "http://127.0.0.1:8000/api/receive_room_metric/",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 810,
+        "y": 700,
+        "wires": [
+            [
+                "337effbca876f76f"
+            ]
+        ]
+    },
+    {
+        "id": "113d9d4184c80c73",
+        "type": "http request",
+        "z": "b5a24cb5231570c0",
+        "name": "",
+        "method": "POST",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "http://127.0.0.1:8000/api/receive_room_metric/",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 810,
+        "y": 460,
+        "wires": [
+            [
+                "3b6ef1d89f817ee6"
+            ]
+        ]
+    },
+    {
+        "id": "0224e2983e4e0623",
+        "type": "websocket in",
+        "z": "b5a24cb5231570c0",
+        "name": "",
+        "server": "",
+        "client": "c1202c83cf72eb34",
+        "x": 210,
+        "y": 620,
+        "wires": [
+            [
+                "72054f8f92941dc8",
+                "162fa13624f1178c"
+            ]
+        ]
+    },
+    {
+        "id": "3b6ef1d89f817ee6",
+        "type": "debug",
+        "z": "b5a24cb5231570c0",
+        "name": "debug 2",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 1040,
+        "y": 460,
+        "wires": []
+    },
+    {
+        "id": "337effbca876f76f",
+        "type": "debug",
+        "z": "b5a24cb5231570c0",
+        "name": "debug 3",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 1060,
+        "y": 700,
+        "wires": []
+    },
+    {
+        "id": "666609a8703f3260",
+        "type": "debug",
+        "z": "b5a24cb5231570c0",
+        "name": "debug 4",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "false",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 800,
+        "y": 260,
+        "wires": []
+    },
+    {
+        "id": "97d8b5958f0da9a1",
+        "type": "debug",
+        "z": "b5a24cb5231570c0",
+        "name": "debug 5",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 1060,
+        "y": 880,
+        "wires": []
+    },
+    {
+        "id": "4ca6182e4249d75a",
+        "type": "http request",
+        "z": "b5a24cb5231570c0",
+        "name": "",
+        "method": "POST",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "http://127.0.0.1:8000/api/receive_room_metric/",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [
+            {
+                "keyType": "Content-Type",
+                "keyValue": "",
+                "valueType": "application/json",
+                "valueValue": ""
+            }
+        ],
+        "x": 810,
+        "y": 880,
+        "wires": [
+            [
+                "97d8b5958f0da9a1"
+            ]
+        ]
+    },
+    {
+        "id": "c1202c83cf72eb34",
+        "type": "websocket-client",
+        "path": "ws://localhost:8880/",
+        "tls": "",
+        "wholemsg": "false",
+        "hb": "0",
+        "subprotocol": "",
+        "headers": []
+    }
+]

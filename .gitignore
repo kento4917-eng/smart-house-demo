@@ -1,0 +1,30 @@
+# Pythonの仮想環境を無視
+venv/
+.venv/
+ENV/
+
+#Python catche
+__pycache__/
+*.pyc
+*.pyc
+*.log
+
+# Djangoのローカルデータベース（開発用のデータ）を無視
+*.sqlite3
+media/
+staticfiles/
+
+# IDE settings
+.idea/
+.vscode/
+
+# OSが自動生成するキャッシュファイルを無視
+.DS_Store
+Thumbs.db
+
+.env
+.idea/
+*.log
+
+# 環境変数・機密情報ファイルを無視
+.env
