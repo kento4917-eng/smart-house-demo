@@ -176,7 +176,7 @@ python manage.py runserver
 
     エミュレータのルートディレクトリを開きます。
 
-    本リポジトリの emulator_data ディレクトリ内にある conf フォルダと data フォルダをコピーします。
+    本リポジトリの emulator_patch ディレクトリ内にある conf フォルダと data フォルダをコピーします。
 
     index.js が置いてあるエミュレータのルートディレクトリへ、そのまま上書き貼り付け（コピー）します。
 
