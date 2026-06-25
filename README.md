@@ -180,7 +180,7 @@ This repository contains customized device definitions and configuration assets,
 
     Open the root directory of the emulator.
 
-    Copy the conf and data folders from this repository's emulator_data directory.
+    Copy the conf and data folders from this repository's emulator_patch directory.
 
     Paste and overwrite them in the emulator root directory where index.js is located.
 
